@@ -19,6 +19,7 @@ interface MenuState {
 	masterToggle: ToggleComponent | null;
 	snippetToggles: Map<string, ToggleComponent>;
 	snippetRows: Map<string, HTMLElement>;
+	snippetGridEl: HTMLElement | null;
 	searchInputEl: HTMLInputElement | null;
 	isSyncing: boolean;
 }
@@ -59,6 +60,7 @@ export function openSnippetMenu(
 		masterToggle: null,
 		snippetToggles: new Map(),
 		snippetRows: new Map(),
+		snippetGridEl: null,
 		searchInputEl: null,
 		isSyncing: false,
 	};
@@ -157,34 +159,42 @@ function filterSnippets(state: MenuState, query: string): void {
 		const match = q === "" || name.toLowerCase().includes(q);
 		row.toggleClass("snipdock-hidden", !match);
 	}
+	updateColumnFirstLayout(state);
 }
 
-/* Restructure the scrolled snippet rows into evenly-distributed columns.
-   Two modes:
-   - row-first (default): row i -> column (i % columnCount). Snippets read
-     left-to-right, columns hold interleaved slices.
-   - column-first: row i -> column floor(i / perColumn). Each column is a
-     contiguous top-to-bottom slice (Issue #7). */
+/* Keep rows in snippet order for keyboard navigation. Grid auto-placement
+   skips hidden rows so filtering doesn't leave gaps or uneven columns. */
 function applyMultiColumnLayout(menu: MenuWithDom, state: MenuState): void {
-	const scrollEl = menu.scrollEl;
-	const rows = Array.from(
-		scrollEl.querySelectorAll<HTMLElement>(".snipdock-row-snippet")
-	);
-	if (rows.length === 0) return;
+	if (state.snippetRows.size === 0) return;
 
-	const count = Math.max(2, state.plugin.settings.columnCount);
-	const columnFirst = state.plugin.settings.columnFirstSort;
-	const perColumn = Math.ceil(rows.length / count);
-	const container = scrollEl.createDiv({ cls: "snipdock-columns" });
-	const columns: HTMLElement[] = [];
-	for (let i = 0; i < count; i++) {
-		columns.push(container.createDiv({ cls: "snipdock-column" }));
+	const { columnCount, columnFirstSort } = state.plugin.settings;
+	const grid = menu.scrollEl.createDiv({ cls: "snipdock-columns" });
+	grid.setCssProps({
+		"--snipdock-column-count": String(Math.max(2, columnCount)),
+	});
+	grid.toggleClass("snipdock-column-first", columnFirstSort);
+	for (const row of state.snippetRows.values()) {
+		grid.appendChild(row);
 	}
-	rows.forEach((row, i) => {
-		const col = columnFirst
-			? columns[Math.floor(i / perColumn)]
-			: columns[i % count];
-		if (col) col.appendChild(row);
+	state.snippetGridEl = grid;
+	updateColumnFirstLayout(state);
+}
+
+function updateColumnFirstLayout(state: MenuState): void {
+	const { columnCount, columnFirstSort } = state.plugin.settings;
+	if (!state.snippetGridEl || !columnFirstSort) return;
+
+	// Column-first auto-placement needs the height of each contiguous slice.
+	let visibleCount = 0;
+	for (const row of state.snippetRows.values()) {
+		if (!row.classList.contains("snipdock-hidden")) visibleCount++;
+	}
+	const rowsPerColumn = Math.max(
+		1,
+		Math.ceil(visibleCount / Math.max(2, columnCount))
+	);
+	state.snippetGridEl.setCssProps({
+		"--snipdock-rows-per-column": String(rowsPerColumn),
 	});
 }
 
