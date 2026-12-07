@@ -62,7 +62,7 @@ The menu has three sections. The top and bottom rows stay pinned; the middle lis
 
 One row per `.css` file in your snippets folder.
 
-- Toggle (or click anywhere on the row) to enable/disable.
+- Toggle to enable/disable. Clicking elsewhere on the row does nothing.
 - Pencil icon: rename the file. If the snippet was enabled, it gets re-enabled under the new name.
 - `</>` icon: open the file in your OS default app for CSS.
 
@@ -71,6 +71,7 @@ One row per `.css` file in your snippets folder.
 - Reload: re-read the snippets folder. Useful after adding files outside Obsidian.
 - Open folder: opens the snippets folder in your file manager.
 - `+`: opens the new-snippet modal. Name + body, body pre-filled from your snippet template. The file lands in `.obsidian/snippets/`; if the folder doesn't exist yet, it gets created.
+- List/check/circle icon: cycles the visible snippets through all, enabled only, and disabled only. This combines with the search box when search is enabled, and the selection is remembered between menu openings.
 - Gear: jumps to SnipDock's settings.
 
 ---
