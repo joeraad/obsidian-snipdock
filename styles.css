@@ -108,20 +108,16 @@
 	display: none;
 }
 
-/* multi-column layout: rows dealt round-robin into flex columns */
+/* Place visible snippets row by row, leaving hidden snippets out of the grid. */
 .menu.snipdock-menu .snipdock-columns {
-	display: flex;
-	flex-direction: row;
-	align-items: flex-start;
-	gap: var(--size-4-2);
-	width: 100%;
+	display: grid;
+	grid-template-columns: repeat(var(--snipdock-column-count), minmax(0, 1fr));
+	gap: 0 var(--size-4-2);
 }
 
-.menu.snipdock-menu .snipdock-column {
-	display: flex;
-	flex-direction: column;
-	flex: 1 1 0;
-	min-width: 0;
+.menu.snipdock-menu .snipdock-column-first {
+	grid-auto-flow: column;
+	grid-template-rows: repeat(var(--snipdock-rows-per-column), auto);
 }
 
 /* snippet rows: toggle | title | rename | open */
