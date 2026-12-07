@@ -46,6 +46,7 @@ interface MenuState {
 	searchOverridesFilter: boolean;
 	visibilityFilter: SnippetVisibilityFilter;
 	visibilityFilterButton: ButtonComponent | null;
+	disabledInEnabledView: Set<string>;
 	isSyncing: boolean;
 }
 
@@ -90,6 +91,7 @@ export function openSnippetMenu(
 		searchOverridesFilter: false,
 		visibilityFilter: plugin.settings.snippetVisibilityFilter,
 		visibilityFilterButton: null,
+		disabledInEnabledView: new Set(),
 		isSyncing: false,
 	};
 
@@ -199,17 +201,24 @@ function addSearchRow(menu: Menu, state: MenuState): void {
 
 function filterSnippets(state: MenuState): void {
 	const q = state.searchQuery.trim().toLowerCase();
-	const enabledSnippets = state.plugin.app.customCss.enabledSnippets;
+	const { snippets, enabledSnippets } = state.plugin.app.customCss;
+	const availableSnippets = new Set(snippets);
 	// While a fresh search is active, results come from all snippets; the
 	// chosen filter re-applies once the user clicks the button or clears it.
 	const bypassVisibility = state.searchOverridesFilter;
 	for (const [name, row] of state.snippetRows) {
+		if (!availableSnippets.has(name)) {
+			state.disabledInEnabledView.delete(name);
+			row.addClass("snipdock-hidden");
+			continue;
+		}
 		const matchesSearch = q === "" || name.toLowerCase().includes(q);
 		const isEnabled = enabledSnippets.has(name);
 		const matchesVisibility =
 			bypassVisibility ||
 			state.visibilityFilter === "all" ||
-			(state.visibilityFilter === "enabled" && isEnabled) ||
+			(state.visibilityFilter === "enabled" &&
+				(isEnabled || state.disabledInEnabledView.has(name))) ||
 			(state.visibilityFilter === "disabled" && !isEnabled);
 		row.toggleClass("snipdock-hidden", !matchesSearch || !matchesVisibility);
 	}
@@ -436,6 +445,21 @@ function addSnippetRows(menu: Menu, state: MenuState): void {
 				.setValue(customCss.enabledSnippets.has(snippet))
 				.onChange((value) => {
 					if (state.isSyncing) return;
+					if (!customCss.snippets.includes(snippet)) {
+						syncMenu(state);
+						return;
+					}
+					if (value) {
+						state.disabledInEnabledView.delete(snippet);
+					} else if (
+						state.visibilityFilter === "enabled" &&
+						!state.searchOverridesFilter &&
+						customCss.enabledSnippets.has(snippet) &&
+						!row.hasClass("snipdock-hidden")
+					) {
+						// Keep this checkbox available to undo the change until the menu closes.
+						state.disabledInEnabledView.add(snippet);
+					}
 					customCss.setCssEnabledStatus(snippet, value);
 					plugin.flushCustomCssConfig();
 					syncMenu(state);
@@ -507,6 +531,7 @@ function addActionRow(menu: Menu, state: MenuState): void {
 			.onClick((evt) => {
 				evt.stopPropagation();
 				customCss.requestLoadSnippets();
+				syncMenu(state);
 				new Notice("Snippets reloaded.");
 			});
 
